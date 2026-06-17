@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>warmup</title>
+
+  <style>
+    :root {
+      --bg: #090909;
+      --panel: #101010;
+      --panel-2: #151515;
+      --line: #242424;
+      --line-strong: #3a3a3a;
+      --text: #f2f2f2;
+      --muted: #8b8b8b;
+      --faint: #555;
+      --key-size: 58px;
+      --gap: 10px;
+      --radius: 18px;
+      --ease: cubic-bezier(.22, .8, .24, 1);
+      --mono: "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+      --sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 50% -20%, #171717 0, transparent 38%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .app {
+      width: min(680px, 100%);
+      animation: appear 420ms var(--ease) both;
+    }
+
+    .header {
+      margin-bottom: 26px;
+      text-align: center;
+    }
+
+    .title {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: clamp(30px, 7vw, 44px);
+      font-weight: 700;
+      letter-spacing: -0.055em;
+      line-height: 1;
+    }
+
+    .credit {
+      margin: 9px 0 0;
+      color: var(--faint);
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: lowercase;
+    }
+
+    .mode-switch {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: min(270px, 100%);
+      margin: 0 auto 14px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #0d0d0d;
+    }
+
+    .mode-switch::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc(50% - 4px);
+      border: 1px solid #303030;
+      border-radius: inherit;
+      background: var(--panel-2);
+      transform: translateX(0);
+      transition: transform 240ms var(--ease);
+    }
+
+    .mode-switch[data-mode="blind"]::before {
+      transform: translateX(100%);
+    }
+
+    .mode-button {
+      position: relative;
+      z-index: 1;
+      min-height: 38px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--faint);
+      cursor: pointer;
+      font-size: 13px;
+      transition: color 180ms ease, opacity 180ms ease;
+    }
+
+    .mode-button[aria-pressed="true"] {
+      color: var(--text);
+    }
+
+    .panel {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(16, 16, 16, .92);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, .38);
+    }
+
+    .stage {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 174px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .track-viewport {
+      position: relative;
+      width: 100%;
+      height: 92px;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+      mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+    }
+
+    .track {
+      position: absolute;
+      top: 17px;
+      left: 0;
+      display: flex;
+      align-items: center;
+      gap: var(--gap);
+      width: max-content;
+      will-change: transform;
+      transition: transform 300ms var(--ease);
+    }
+
+    .key {
+      position: relative;
+      display: grid;
+      place-items: center;
+      flex: 0 0 var(--key-size);
+      width: var(--key-size);
+      height: var(--key-size);
+      border: 1px solid var(--line);
+      border-bottom-color: #303030;
+      border-radius: 12px;
+      background: #141414;
+      color: #707070;
+      font-family: var(--mono);
+      font-size: 22px;
+      user-select: none;
+      transition:
+        opacity 240ms ease,
+        transform 240ms var(--ease),
+        color 180ms ease,
+        border-color 180ms ease,
+        background 180ms ease;
+    }
+
+    .key.enter {
+      flex-basis: 86px;
+      width: 86px;
+      font-size: 11px;
+      letter-spacing: .13em;
+    }
+
+    .key.space {
+      flex-basis: 126px;
+      width: 126px;
+      font-size: 10px;
+      letter-spacing: .18em;
+    }
+
+    .key.is-current {
+      z-index: 2;
+      border-color: #ededed;
+      background: #ededed;
+      color: #090909;
+      transform: scale(1.08);
+    }
+
+    .key.is-done {
+      opacity: .18;
+      transform: scale(.86);
+    }
+
+    .key.is-next {
+      color: #a6a6a6;
+    }
+
+    .key.is-correct {
+      animation: correct 260ms var(--ease);
+    }
+
+    .key.is-current.is-wrong {
+      border: 3px solid #ff3b3b !important;
+      background: #291010 !important;
+      color: #ffd0d0 !important;
+      box-shadow:
+        0 0 0 2px rgba(255, 59, 59, .28),
+        0 0 18px rgba(255, 59, 59, .82),
+        0 0 40px rgba(255, 59, 59, .42) !important;
+      animation: wrong 520ms cubic-bezier(.36, .07, .19, .97) both;
+    }
+
+    .key.is-current.is-wrong::after {
+      content: "";
+      position: absolute;
+      inset: -7px;
+      pointer-events: none;
+      border: 2px solid #ff3b3b;
+      border-radius: 16px;
+      animation: error-outline 520ms ease-out both;
+    }
+
+    .blind-stage {
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+    }
+
+    .blind-ring {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+    }
+
+    .blind-ring::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text);
+      transform: translate(-50%, -50%);
+      opacity: .7;
+    }
+
+    .blind-ring.is-pulsing {
+      animation: pulse 260ms ease;
+    }
+
+    .blind-copy {
+      margin: 0;
+      color: var(--faint);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: .04em;
+    }
+
+    .result {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 8px;
+      padding: 24px;
+      background: rgba(16, 16, 16, .97);
+      text-align: center;
+      animation: fade 220ms ease both;
+    }
+
+    .result[hidden],
+    .blind-stage[hidden],
+    .track-viewport[hidden] {
+      display: none;
+    }
+
+    .result-title {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .result-detail {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .dashboard {
+      padding: 22px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat {
+      min-width: 0;
+      text-align: center;
+    }
+
+    .stat-label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--faint);
+      font-size: 10px;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 15px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .progress {
+      height: 3px;
+      margin-top: 22px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: #242424;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--text);
+      transition: width 260ms var(--ease);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .button {
+      min-width: 112px;
+      min-height: 42px;
+      padding: 0 18px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      transition:
+        transform 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease,
+        background 150ms ease;
+    }
+
+    .button:hover {
+      border-color: #666;
+      color: var(--text);
+    }
+
+    .button:active {
+      transform: scale(.97);
+    }
+
+    .button.primary {
+      border-color: var(--text);
+      background: var(--text);
+      color: var(--bg);
+    }
+
+    .button.primary:hover {
+      background: #d8d8d8;
+    }
+
+    .button:focus-visible,
+    .mode-button:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 3px;
+    }
+
+    .footer-hint {
+      margin: 15px 0 0;
+      color: #454545;
+      font-family: var(--mono);
+      font-size: 10px;
+      text-align: center;
+    }
+
+    @keyframes appear {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes correct {
+      0% { transform: scale(1.08); }
+      50% { transform: scale(1.18); }
+      100% { transform: scale(1.08); }
+    }
+
+    @keyframes wrong {
+      0%, 100% { transform: translateX(0) scale(1.08); }
+      12% { transform: translateX(-13px) rotate(-1.4deg) scale(1.08); }
+      25% { transform: translateX(12px) rotate(1.4deg) scale(1.08); }
+      38% { transform: translateX(-10px) rotate(-1deg) scale(1.08); }
+      51% { transform: translateX(9px) rotate(1deg) scale(1.08); }
+      64% { transform: translateX(-6px) rotate(-.6deg) scale(1.08); }
+      77% { transform: translateX(5px) rotate(.6deg) scale(1.08); }
+      90% { transform: translateX(-2px) scale(1.08); }
+    }
+
+    @keyframes error-outline {
+      0% { opacity: 0; transform: scale(.9); }
+      20% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.14); }
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.16); opacity: .6; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @media (max-width: 520px) {
+      :root {
+        --key-size: 52px;
+        --gap: 8px;
+      }
+
+      body {
+        padding: 16px;
+      }
+
+      .stage {
+        min-height: 154px;
+      }
+
+      .key {
+        border-radius: 10px;
+        font-size: 20px;
+      }
+
+      .key.enter {
+        flex-basis: 78px;
+        width: 78px;
+      }
+
+      .key.space {
+        flex-basis: 108px;
+        width: 108px;
+      }
+
+      .dashboard {
+        padding: 18px 16px;
+      }
+
+      .button {
+        min-width: 102px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+      }
+
+      .key.is-current.is-wrong {
+        animation-name: wrong !important;
+        animation-duration: 520ms !important;
+      }
+
+      .key.is-current.is-wrong::after {
+        animation-name: error-outline !important;
+        animation-duration: 520ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app" aria-labelledby="page-title">
+    <header class="header">
+      <h1 class="title" id="page-title">warmup</h1>
+      <p class="credit">made by qsek</p>
+    </header>
+
+    <div class="mode-switch" id="modeSwitch" data-mode="guide" aria-label="Practice mode">
+      <button class="mode-button" type="button" data-mode="guide" aria-pressed="true">Guide</button>
+      <button class="mode-button" type="button" data-mode="blind" aria-pressed="false">Blind</button>
+    </div>
+
+    <section class="panel" aria-label="Keyboard sequence trainer">
+      <div class="stage" id="stage">
+        <div class="track-viewport" id="trackViewport" aria-live="polite">
+          <div class="track" id="track"></div>
+        </div>
+
+        <div class="blind-stage" id="blindStage" hidden>
+          <div class="blind-ring" id="blindRing" aria-hidden="true"></div>
+          <p class="blind-copy" id="blindCopy">32 inputs hidden</p>
+        </div>
+
+        <div class="result" id="result" hidden>
+          <p class="result-title" id="resultTitle"></p>
+          <p class="result-detail" id="resultDetail"></p>
+        </div>
+      </div>
+
+      <div class="dashboard">
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">time</span>
+            <span class="stat-value" id="timeValue">00:00.0</span>
+          </div>
+
+          <div class="stat">
+            <span class="stat-label" id="middleLabel">progress</span>
+            <span class="stat-value" id="middleValue">0 / 32</span>
+          </div>
+
+          <div class="stat">
+            <span class="stat-label" id="rightLabel">mistakes</span>
+            <span class="stat-value" id="rightValue">0</span>
+          </div>
+        </div>
+
+        <div class="progress" aria-hidden="true">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="controls">
+          <button class="button primary" id="startButton" type="button">Start</button>
+          <button class="button" id="restartButton" type="button">Restart</button>
+        </div>
+
+        <p class="footer-hint" id="footerHint">start, then use arrow keys, enter and space</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SEQUENCE = [
+        "ArrowUp",
+        "Enter",
+        "Space",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowRight",
+        "ArrowRight",
+        "Enter",
+        "Enter",
+        "Enter",
+        "ArrowLeft",
+        "ArrowUp",
+        "Enter",
+        "ArrowDown",
+        "ArrowLeft",
+        "Enter",
+        "ArrowRight",
+        "Enter",
+        "ArrowUp",
+        "ArrowUp",
+        "Enter",
+        "ArrowDown",
+        "Enter",
+        "ArrowUp",
+        "ArrowRight",
+        "Enter",
+        "ArrowDown",
+        "Enter",
+        "ArrowDown",
+        "ArrowLeft",
+        "Enter",
+        "Space"
+      ];
+
+      const LABELS = {
+        ArrowUp: "↑",
+        ArrowDown: "↓",
+        ArrowLeft: "←",
+        ArrowRight: "→",
+        Enter: "ENTER",
+        Space: "SPACE"
+      };
+
+      const VALID_CODES = new Set(Object.keys(LABELS));
+
+      const elements = {
+        modeSwitch: document.querySelector("#modeSwitch"),
+        modeButtons: [...document.querySelectorAll(".mode-button")],
+        trackViewport: document.querySelector("#trackViewport"),
+        track: document.querySelector("#track"),
+        blindStage: document.querySelector("#blindStage"),
+        blindRing: document.querySelector("#blindRing"),
+        blindCopy: document.querySelector("#blindCopy"),
+        result: document.querySelector("#result"),
+        resultTitle: document.querySelector("#resultTitle"),
+        resultDetail: document.querySelector("#resultDetail"),
+        timeValue: document.querySelector("#timeValue"),
+        middleLabel: document.querySelector("#middleLabel"),
+        middleValue: document.querySelector("#middleValue"),
+        rightLabel: document.querySelector("#rightLabel"),
+        rightValue: document.querySelector("#rightValue"),
+        progressFill: document.querySelector("#progressFill"),
+        startButton: document.querySelector("#startButton"),
+        restartButton: document.querySelector("#restartButton"),
+        footerHint: document.querySelector("#footerHint")
+      };
+
+      const state = {
+        mode: "guide",
+        status: "idle",
+        index: 0,
+        mistakes: 0,
+        recorded: [],
+        startedAt: 0,
+        elapsed: 0,
+        timerFrame: 0,
+        inputLocked: false
+      };
+
+      function formatTime(milliseconds) {
+        const tenthsTotal = Math.floor(milliseconds / 100);
+        const tenths = tenthsTotal % 10;
+        const secondsTotal = Math.floor(tenthsTotal / 10);
+        const seconds = secondsTotal % 60;
+        const minutes = Math.floor(secondsTotal / 60);
+
+        return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths}`;
+      }
+
+      function renderTimer(now) {
+        if (state.status !== "running") return;
+
+        state.elapsed = now - state.startedAt;
+        elements.timeValue.textContent = formatTime(state.elapsed);
+        state.timerFrame = requestAnimationFrame(renderTimer);
+      }
+
+      function startTimer() {
+        cancelAnimationFrame(state.timerFrame);
+        state.startedAt = performance.now();
+        state.timerFrame = requestAnimationFrame(renderTimer);
+      }
+
+      function stopTimer() {
+        cancelAnimationFrame(state.timerFrame);
+        state.timerFrame = 0;
+
+        if (state.status === "running") {
+          state.elapsed = performance.now() - state.startedAt;
+          elements.timeValue.textContent = formatTime(state.elapsed);
+        }
+      }
+
+      function buildTrack() {
+        const fragment = document.createDocumentFragment();
+
+        SEQUENCE.forEach((code, index) => {
+          const key = document.createElement("div");
+          const sizeClass = code === "Enter" ? " enter" : code === "Space" ? " space" : "";
+          key.className = `key${sizeClass}`;
+          key.dataset.index = String(index);
+          key.dataset.code = code;
+          key.textContent = LABELS[code];
+          key.setAttribute("aria-label", code.replace("Arrow", "Arrow "));
+          fragment.appendChild(key);
+        });
+
+        elements.track.replaceChildren(fragment);
+      }
+
+      function positionTrack(animate = true) {
+        if (state.mode !== "guide") return;
+
+        const keys = elements.track.children;
+        const target = keys[Math.min(state.index, SEQUENCE.length - 1)];
+        if (!target) return;
+
+        const viewportCenter = elements.trackViewport.clientWidth / 2;
+        const targetCenter = target.offsetLeft + target.offsetWidth / 2;
+
+        if (!animate) {
+          elements.track.style.transition = "none";
+        }
+
+        elements.track.style.transform = `translateX(${viewportCenter - targetCenter}px)`;
+
+        if (!animate) {
+          requestAnimationFrame(() => {
+            elements.track.style.transition = "";
+          });
+        }
+      }
+
+      function renderGuide() {
+        [...elements.track.children].forEach((key, index) => {
+          key.classList.toggle("is-done", index < state.index);
+          key.classList.toggle("is-current", index === state.index && state.index < SEQUENCE.length);
+          key.classList.toggle("is-next", index === state.index + 1);
+        });
+
+        positionTrack();
+      }
+
+      function renderStats() {
+        const completed = state.mode === "guide" ? state.index : state.recorded.length;
+        const percent = Math.min(100, (completed / SEQUENCE.length) * 100);
+
+        elements.progressFill.style.width = `${percent}%`;
+
+        if (state.mode === "guide") {
+          elements.middleLabel.textContent = "progress";
+          elements.middleValue.textContent = `${state.index} / ${SEQUENCE.length}`;
+          elements.rightLabel.textContent = "mistakes";
+          elements.rightValue.textContent = String(state.mistakes);
+        } else {
+          elements.middleLabel.textContent = "inputs";
+          elements.middleValue.textContent = `${state.recorded.length} / ${SEQUENCE.length}`;
+          elements.rightLabel.textContent = "mode";
+          elements.rightValue.textContent = "blind";
+        }
+      }
+
+      function setControls() {
+        const active = state.status === "armed" || state.status === "running";
+        elements.startButton.textContent = active ? "Running" : "Start";
+        elements.startButton.disabled = active;
+      }
+
+      function clearResult() {
+        elements.result.hidden = true;
+        elements.resultTitle.textContent = "";
+        elements.resultDetail.textContent = "";
+      }
+
+      function reset({ arm = false } = {}) {
+        stopTimer();
+
+        state.status = arm ? "armed" : "idle";
+        state.index = 0;
+        state.mistakes = 0;
+        state.recorded = [];
+        state.startedAt = 0;
+        state.elapsed = 0;
+        state.inputLocked = false;
+
+        elements.timeValue.textContent = "00:00.0";
+        elements.progressFill.style.width = "0%";
+        elements.blindCopy.textContent = arm ? "press your first key" : "32 inputs hidden";
+        elements.footerHint.textContent = arm
+          ? "timer starts on your first input"
+          : "start, then use arrow keys, enter and space";
+
+        clearResult();
+        renderStats();
+        setControls();
+
+        if (state.mode === "guide") {
+          renderGuide();
+          requestAnimationFrame(() => positionTrack(false));
+        }
+      }
+
+      function setMode(mode) {
+        if (mode !== "guide" && mode !== "blind") return;
+
+        state.mode = mode;
+        elements.modeSwitch.dataset.mode = mode;
+
+        elements.modeButtons.forEach(button => {
+          const selected = button.dataset.mode === mode;
+          button.setAttribute("aria-pressed", String(selected));
+        });
+
+        elements.trackViewport.hidden = mode !== "guide";
+        elements.blindStage.hidden = mode !== "blind";
+
+        reset();
+      }
+
+      function arm() {
+        reset({ arm: true });
+      }
+
+      function beginOnFirstInput() {
+        if (state.status !== "armed") return;
+        state.status = "running";
+        startTimer();
+        setControls();
+        elements.footerHint.textContent = "";
+      }
+
+      function replayAnimation(element, className) {
+        element.classList.remove(className);
+        void element.offsetWidth;
+        element.classList.add(className);
+      }
+
+      function handleGuideInput(code) {
+        if (state.inputLocked || state.index >= SEQUENCE.length) return;
+
+        const currentKey = elements.track.children[state.index];
+        const expected = SEQUENCE[state.index];
+
+        if (code !== expected) {
+          state.mistakes += 1;
+          replayAnimation(currentKey, "is-wrong");
+
+          window.clearTimeout(currentKey._wrongTimeout);
+          currentKey._wrongTimeout = window.setTimeout(() => {
+            currentKey.classList.remove("is-wrong");
+          }, 560);
+
+          renderStats();
+          return;
+        }
+
+        state.inputLocked = true;
+        replayAnimation(currentKey, "is-correct");
+
+        window.setTimeout(() => {
+          currentKey.classList.remove("is-correct");
+          state.index += 1;
+          state.inputLocked = false;
+          renderStats();
+
+          if (state.index >= SEQUENCE.length) {
+            finishGuide();
+            return;
+          }
+
+          renderGuide();
+        }, 120);
+      }
+
+      function handleBlindInput(code) {
+        state.recorded.push(code);
+        replayAnimation(elements.blindRing, "is-pulsing");
+        elements.blindCopy.textContent = `${state.recorded.length} / ${SEQUENCE.length}`;
+        renderStats();
+
+        if (state.recorded.length >= SEQUENCE.length) {
+          finishBlind();
+        }
+      }
+
+      function finishGuide() {
+        stopTimer();
+        state.status = "finished";
+        setControls();
+
+        elements.progressFill.style.width = "100%";
+        elements.middleValue.textContent = `${SEQUENCE.length} / ${SEQUENCE.length}`;
+        elements.resultTitle.textContent = "sequence complete";
+        elements.resultDetail.textContent = `${formatTime(state.elapsed)}  •  ${state.mistakes} mistake${state.mistakes === 1 ? "" : "s"}`;
+        elements.result.hidden = false;
+        elements.footerHint.textContent = "restart to go again";
+      }
+
+      function finishBlind() {
+        stopTimer();
+        state.status = "finished";
+        setControls();
+
+        const correctPositions = state.recorded.reduce((total, code, index) => {
+          return total + Number(code === SEQUENCE[index]);
+        }, 0);
+
+        const success = correctPositions === SEQUENCE.length;
+        elements.progressFill.style.width = "100%";
+        elements.resultTitle.textContent = success ? "sequence complete" : "sequence incorrect";
+        elements.resultDetail.textContent = `${correctPositions} / ${SEQUENCE.length} correct  •  ${formatTime(state.elapsed)}`;
+        elements.result.hidden = false;
+        elements.footerHint.textContent = "restart to try again";
+      }
+
+      function handleKeydown(event) {
+        if (!VALID_CODES.has(event.code)) return;
+
+        event.preventDefault();
+
+        if (event.repeat) return;
+        if (state.status !== "armed" && state.status !== "running") return;
+
+        beginOnFirstInput();
+
+        if (state.mode === "guide") {
+          handleGuideInput(event.code);
+        } else {
+          handleBlindInput(event.code);
+        }
+      }
+
+      elements.modeButtons.forEach(button => {
+        button.addEventListener("click", () => setMode(button.dataset.mode));
+      });
+
+      elements.startButton.addEventListener("click", arm);
+      elements.restartButton.addEventListener("click", arm);
+      window.addEventListener("keydown", handleKeydown, { passive: false });
+
+      window.addEventListener("resize", () => {
+        if (state.mode === "guide") positionTrack(false);
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && state.status === "running") {
+          stopTimer();
+          state.status = "paused";
+          elements.footerHint.textContent = "paused, press restart";
+          setControls();
+        }
+      });
+
+      buildTrack();
+      setMode("guide");
+    })();
+  </script>
+</body>
+</html> 
